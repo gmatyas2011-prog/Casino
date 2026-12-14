@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DON'T OPEN THE DOOR 2D</title>
+<style>
+  :root {
+    --bg: #07060a;
+    --ink: #ece6dc;
+    --blood: #9d2432;
+    --blood-2: #ffb4bc;
+    --safe: #1f8a4c;
+    --safe-2: #c8ffd8;
+    --brass: #c6a56a;
+    --brass-dim: #6e5934;
+    --paper: #e6d3ae;
+    --paper-ink: #2a2118;
+    --panel: #120f16;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    user-select: none;
+    overflow: hidden;
+  }
+  button, input { font-family: inherit; }
+  button { cursor: pointer; }
+  kbd {
+    font-family: Consolas, "Courier New", monospace;
+    border: 1px solid currentColor;
+    padding: 0 5px;
+    border-radius: 3px;
+    font-size: 0.78em;
+    opacity: 0.85;
+  }
+  .hidden { display: none !important; }
+  #app { height: 100%; position: relative; }
+  .vignette, .scan, .grain {
+    position: fixed; inset: 0; pointer-events: none;
+  }
+  .vignette {
+    z-index: 30;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.62) 100%);
+  }
+  .scan {
+    z-index: 31;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0.18) 0 1px, transparent 1px 4px);
+    opacity: 0.28;
+  }
+  .grain {
+    z-index: 32;
+    opacity: 0.14;
+    mix-blend-mode: overlay;
+    background-image: radial-gradient(#fff 0.6px, transparent 0.6px);
+    background-size: 3px 3px;
+    animation: drift 0.45s steps(2) infinite;
+  }
+  @keyframes drift {
+    50% { transform: translate(-2px, 1px); }
+  }
+  #flash {
+    position: fixed; inset: 0; z-index: 40; pointer-events: none;
+    background: #ff1a1a; opacity: 0;
+  }
+  #flash.on { opacity: 0.48; }
+  #flash.soft { opacity: 0.2; }
+  #app.shake { animation: shake 0.42s linear; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-7px, 2px); }
+    40% { transform: translate(8px, -3px); }
+    60% { transform: translate(-5px, 1px); }
+    80% { transform: translate(4px, -2px); }
+  }
+
+  .screen { height: 100%; }
+  #screen-start, #screen-end {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px 18px 40px; text-align: center; position: relative; z-index: 2;
+  }
+  .poster-lens {
+    width: 150px; height: 190px; border-radius: 50%;
+    padding: 10px;
+    background: radial-gradient(circle at 35% 30%, #d9c08a, #6a5430 45%, #2a2116 78%);
+    box-shadow: 0 16px 50px #000;
+    margin-bottom: 18px;
+  }
+  .poster-hall {
+    height: 100%; border-radius: 50%; overflow: hidden; position: relative;
+    background: radial-gradient(circle at 50% 20%, #6a5848, #2a221c 62%);
+    box-shadow: inset 0 0 24px #000;
+  }
+  .sil {
+    position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%);
+    width: 54px; height: 112px;
+  }
+  .sil .head {
+    width: 34px; height: 34px; margin: 0 auto; background: #141418; border-radius: 4px;
+    position: relative;
+  }
+  .sil .eye {
+    position: absolute; top: 13px; width: 7px; height: 5px; background: #f2e7b0;
+    animation: blink 3.4s infinite;
+  }
+  .sil .eye.l { left: 6px; }
+  .sil .eye.r { right: 6px; }
+  .sil .body { width: 48px; height: 70px; margin: 4px auto 0; background: #101014; }
+  @keyframes blink {
+    0%, 42%, 48%, 100% { transform: scaleY(1); }
+    44%, 46% { transform: scaleY(0.15); }
+  }
+  h1 {
+    font-family: Palatino, "Palatino Linotype", Georgia, serif;
+    font-weight: 700; letter-spacing: 0.08em;
+    font-size: clamp(40px, 6vw, 76px);
+    line-height: 0.88; margin: 0 0 8px;
+    text-shadow: 0 0 18px rgba(157, 36, 50, 0.45), 0 4px 0 #000;
+  }
+  h1 span { color: var(--blood-2); font-size: 0.42em; letter-spacing: 0.28em; display: block; margin-top: 8px; }
+  .tag {
+    letter-spacing: 0.22em; font-size: 12px; color: var(--brass);
+    margin: 0 0 18px;
+  }
+  .how {
+    width: min(760px, 100%);
+    text-align: left;
+    background: rgba(16, 12, 18, 0.88);
+    border: 1px solid #3a2c34;
+    padding: 14px 16px 8px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  }
+  .how h2 {
+    margin: 0 0 8px; font-size: 13px; letter-spacing: 0.18em; color: var(--brass);
+  }
+  .how ul { margin: 0; padding: 0 0 0 18px; }
+  .how li { margin: 0 0 6px; line-height: 1.35; color: #ddd4c8; font-size: 14.5px; }
+  .how .bad { color: #ffb4bc; }
+  .how .good { color: #b6f3c8; }
+  .start-btn, .again-btn {
+    margin-top: 18px;
+    background: linear-gradient(#8e2432, #4c1018);
+    color: #fff4f4;
+    border: 2px solid #ffb4bc;
+    letter-spacing: 0.18em;
+    font-size: 16px;
+    padding: 14px 28px;
+    box-shadow: 0 8px 0 #2a0a10;
+  }
+  .start-btn:hover, .again-btn:hover { filter: brightness(1.08); }
+  .start-btn:active, .again-btn:active { transform: translateY(2px); box-shadow: 0 6px 0 #2a0a10; }
+  .best-line { margin-top: 12px; color: #9a9086; letter-spacing: 0.12em; font-size: 12px; }
+
+  #screen-game {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: 10px 14px 12px;
+    gap: 10px;
+    position: relative;
+    z-index: 2;
+  }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 14px;
+    background: linear-gradient(#1a1620, #100e14);
+    border: 1px solid #342a36;
+    padding: 8px 12px;
+    letter-spacing: 0.08em;
+    font-size: 13px;
+  }
+  .topbar b { font-variant-numeric: tabular-nums; color: #fff; }
+  .brand { color: var(--brass); letter-spacing: 0.14em; font-size: 12px; }
+  .hearts { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; }
+  .heart {
+    width: 12px; height: 12px; background: #d3263c; transform: rotate(45deg);
+    position: relative; display: inline-block;
+  }
+  .heart:before, .heart:after {
+    content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #d3263c;
+  }
+  .heart:before { left: -7px; }
+  .heart:after { top: -7px; }
+  .heart.off, .heart.off:before, .heart.off:after { background: #3a2a30; }
+  .clock { font-variant-numeric: tabular-nums; min-width: 2.2ch; display: inline-block; text-align: right; }
+  .clock.danger { color: #ff6b78; animation: pulse 0.6s infinite; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  .timebar {
+    width: min(220px, 28vw); height: 8px; background: #241820; border: 1px solid #4a3038;
+    display: inline-block; vertical-align: middle; margin-left: 8px;
+  }
+  .timebar i {
+    display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #8e2432, #e6c27a);
+  }
+  .timebar.danger i { background: #ff3348; }
+  .pips { display: flex; gap: 4px; }
+  .pips i { width: 14px; height: 8px; background: #2a2430; display: block; }
+  .pips i.now { background: var(--brass); }
+  .pips i.ok { background: #1f8a4c; }
+  .pips i.bad { background: #9d2432; }
+
+  .stage {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(320px, 1.15fr) minmax(280px, 0.85fr);
+    gap: 14px;
+  }
+  .door-col { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .door {
+    flex: 1; min-height: 0;
+    background:
+      linear-gradient(90deg, #140e0a 0%, #3a291c 7%, #24180f 10%, #4a3424 50%, #2a1c12 90%, #140e0a 100%);
+    border: 3px solid #0c0907;
+    box-shadow: inset 0 0 60px rgba(0,0,0,0.55), 0 8px 24px rgba(0,0,0,0.35);
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 12px 10px 8px;
+  }
+  .apt {
+    position: absolute; top: 10px; left: 16px;
+    color: var(--brass); letter-spacing: 0.2em; font-size: 13px;
+    text-shadow: 0 2px 0 #000;
+  }
+  .knock-label {
+    position: absolute; top: 10px; right: 16px;
+    letter-spacing: 0.24em; font-size: 12px; color: #ffd7dc; opacity: 0;
+  }
+  .door.knock .knock-label { animation: knockshow 0.95s steps(1, end); }
+  @keyframes knockshow {
+    0%, 100% { opacity: 0; }
+    10%, 22% { opacity: 1; }
+    30%, 42% { opacity: 0; }
+    50%, 64% { opacity: 1; }
+    72%, 86% { opacity: 1; }
+  }
+  .door.knock { animation: knock 0.95s linear; }
+  @keyframes knock {
+    0%, 100% { transform: translateX(0); }
+    12% { transform: translateX(-4px); }
+    18% { transform: translateX(3px); }
+    40% { transform: translateX(-5px); }
+    48% { transform: translateX(2px); }
+    70% { transform: translateX(-6px); }
+    80% { transform: translateX(3px); }
+  }
+  .lens {
+    padding: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #e6d3a4, #8a7044 36%, #3d311c 72%);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55), inset 0 0 0 2px #f0e2bc;
+  }
+  .peephole {
+    width: min(40vw, 390px);
+    height: min(50vh, 500px);
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+    background: #241c18;
+    box-shadow: inset 0 0 0 7px #2a2118, inset 0 0 22px rgba(0,0,0,0.65);
+  }
+  .peephole.opening { animation: iris 0.38s ease forwards; }
+  @keyframes iris {
+    to { border-radius: 18px; }
+  }
+  .hall {
+    position: absolute; inset: 0;
+    background: #5a4c43;
+  }
+  .floor {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 18%;
+    background: repeating-linear-gradient(90deg, #4a3424 0 16px, #3a2818 16px 18px);
+    box-shadow: 0 -10px 16px rgba(0,0,0,0.28);
+    z-index: 1;
+  }
+  .floor:before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; background: #1a1410;
+  }
+  .bulb {
+    position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    width: 10px; height: 14px; background: #ffe1a0; z-index: 2;
+    box-shadow: 0 0 18px 8px rgba(255, 210, 130, 0.55);
+    animation: bulb 3.4s infinite;
+  }
+  .lamp {
+    position: absolute; left: 12%; right: 12%; top: 0; height: 52%; z-index: 1;
+    background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, 0.48), rgba(255, 190, 90, 0.05) 50%, transparent 72%);
+    animation: bulb 3.4s infinite;
+    pointer-events: none;
+  }
+  @keyframes bulb {
+    0%, 100% { opacity: 1; }
+    11% { opacity: 0.35; }
+    12% { opacity: 1; }
+    13% { opacity: 0.2; }
+    15% { opacity: 0.95; }
+    71% { opacity: 0.55; }
+    73% { opacity: 1; }
+    88% { opacity: 0.3; }
+    90% { opacity: 1; }
+  }
+  .hall-dark {
+    position: absolute; inset: 0; background: #000; opacity: 0; z-index: 4; pointer-events: none;
+    animation: dip 5.6s infinite;
+  }
+  @keyframes dip {
+    0%, 100% { opacity: 0; }
+    18% { opacity: 0.45; }
+    19% { opacity: 0.05; }
+    20% { opacity: 0.35; }
+    22% { opacity: 0; }
+    63% { opacity: 0.5; }
+    64.5% { opacity: 0; }
+  }
+  .tick {
+    position: absolute; left: 11%; height: 1px; width: 22px;
+    background: rgba(255, 226, 170, 0.85); z-index: 2;
+  }
+  .tick span {
+    position: absolute; left: 26px; top: -7px;
+    font-size: 10px; letter-spacing: 0.04em; color: #ffe6b4;
+    text-shadow: 0 1px 2px #000;
+  }
+  .mirror {
+    position: absolute; right: 13%; top: 26%;
+    width: 62px; height: 92px; z-index: 2; overflow: hidden;
+    background: linear-gradient(165deg, rgba(196, 214, 220, 0.28), rgba(18, 22, 26, 0.8));
+    border: 3px solid #a88850;
+    box-shadow: inset 0 0 14px #000, 0 4px 8px rgba(0,0,0,0.35);
+  }
+  .mirror canvas {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    height: 118%; width: auto;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  .mirror .glint {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, rgba(255,255,255,0.28), transparent 42%);
+  }
+  .actor {
+    position: absolute; left: 50%; bottom: 0; z-index: 3;
+    transform: translateX(-50%);
+    animation: sway 3.6s ease-in-out infinite;
+  }
+  .actor canvas {
+    height: 100%; width: auto; display: block;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  @keyframes sway {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-3px); }
+  }
+  .actor.ghost { animation: sway 3.6s ease-in-out infinite, gflick 1.3s infinite; }
+  @keyframes gflick {
+    0%, 100% { filter: brightness(1); }
+    40% { filter: brightness(1.55); }
+    42% { filter: brightness(0.7); }
+  }
+  .glass, .glass-vignette {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  }
+  .glass-vignette { z-index: 5; box-shadow: inset 0 0 42px 14px rgba(0,0,0,0.72); }
+  .glass {
+    z-index: 6;
+    background: linear-gradient(115deg, rgba(255,255,255,0.2), transparent 26%, transparent 62%, rgba(255,255,255,0.06));
+  }
+  .speech {
+    background: #100e12;
+    border: 1px solid #3a3040;
+    padding: 8px 12px 10px;
+    min-height: 72px;
+  }
+  .speech .who {
+    color: var(--brass); font-size: 10px; letter-spacing: 0.2em; margin-bottom: 4px;
+  }
+  .speech p { margin: 0; font-size: 16px; line-height: 1.35; font-family: Georgia, serif; }
+
+  .desk { min-height: 0; display: flex; }
+  .paper {
+    position: relative;
+    flex: 1; min-height: 0;
+    overflow: auto;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(180deg, rgba(255,255,255,0.28), rgba(80, 40, 10, 0.05)),
+      repeating-linear-gradient(0deg, transparent, transparent 26px, rgba(90, 55, 30, 0.045) 27px);
+    color: var(--paper-ink);
+    padding: 14px 14px 16px;
+    box-shadow: 6px 10px 28px rgba(0,0,0,0.45), inset 0 0 30px rgba(120, 70, 20, 0.12);
+    transform: rotate(-0.3deg);
+  }
+  .paper h3 {
+    font-family: "Courier New", monospace;
+    letter-spacing: 0.14em; font-size: 13px; margin: 0 70px 2px 0;
+  }
+  .file-id { font-family: "Courier New", monospace; font-size: 11px; opacity: 0.7; margin-bottom: 8px; }
+  .mug {
+    width: 118px; height: 148px; background: #8d979c;
+    border: 4px solid #f3ecdf; outline: 1px solid #b7a88a;
+    display: flex; align-items: flex-end; justify-content: center;
+    overflow: hidden; float: left; margin: 0 10px 8px 0;
+  }
+  .mug canvas {
+    height: 142px; width: auto;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  .stamp {
+    position: absolute; right: 12px; top: 46px;
+    width: 72px; height: 72px; border-radius: 50%;
+    border: 3px solid rgba(142, 32, 40, 0.8);
+    color: rgba(142, 32, 40, 0.85);
+    display: grid; place-items: center; text-align: center;
+    transform: rotate(14deg);
+    font-size: 11px; letter-spacing: 0.12em; font-weight: 800;
+    font-family: "Courier New", monospace;
+  }
+  .row {
+    display: flex; justify-content: space-between; gap: 8px;
+    font-family: "Courier New", monospace; font-size: 13px;
+    border-bottom: 1px dashed rgba(42, 33, 24, 0.25);
+    padding: 3px 0;
+  }
+  .row .k { opacity: 0.7; letter-spacing: 0.06em; }
+  .row .val { text-align: right; font-weight: 700; }
+  .row.big .val { font-size: 16px; }
+  .swatch {
+    display: inline-block; width: 10px; height: 10px; margin-right: 5px;
+    border: 1px solid rgba(0,0,0,0.35); vertical-align: -1px;
+  }
+  .note {
+    clear: both; margin-top: 8px;
+    font-family: "Courier New", monospace; font-size: 12.5px; line-height: 1.4;
+  }
+  .warn-note { color: #7a1e28; }
+
+  .controls { display: flex; gap: 12px; }
+  .btn {
+    flex: 1; padding: 16px 10px; font-size: 20px; letter-spacing: 0.16em;
+    color: white; border: 3px solid; box-shadow: 0 6px 0 rgba(0,0,0,0.45);
+  }
+  .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 4px 0 rgba(0,0,0,0.45); }
+  .btn:disabled { filter: saturate(0.4) brightness(0.7); cursor: default; }
+  .btn.in { background: linear-gradient(#1f9a54, #0d5a30); border-color: #c8ffd8; }
+  .btn.out { background: linear-gradient(#a42836, #5c121b); border-color: #ffc0c6; }
+  .btn kbd { margin-left: 8px; }
+
+  .feedback {
+    position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%);
+    width: min(720px, calc(100% - 28px));
+    background: #100c10; border: 2px solid #5a4030;
+    padding: 12px 14px 10px; z-index: 7;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+  }
+  .feedback .ft { font-size: 22px; letter-spacing: 0.2em; font-weight: 800; }
+  .feedback.good { border-color: #1f8a4c; }
+  .feedback.good .ft { color: #8dffa8; }
+  .feedback.bad { border-color: #9d2432; }
+  .feedback.bad .ft { color: #ff9aa4; }
+  .feedback p { margin: 6px 0 2px; line-height: 1.35; }
+  .feedback .hint { color: #9a9088; font-size: 11px; letter-spacing: 0.12em; }
+  .floater {
+    position: absolute; right: 18px; top: 52px; color: #c8ffd8;
+    font-weight: 800; letter-spacing: 0.08em; opacity: 0; z-index: 6;
+  }
+  .floater.show { animation: floatup 0.8s ease forwards; }
+  @keyframes floatup {
+    0% { opacity: 0; transform: translateY(6px); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-16px); }
+  }
+
+  .end-card { width: min(760px, 100%); }
+  .end-title {
+    font-family: Palatino, Georgia, serif;
+    font-size: clamp(28px, 4vw, 48px);
+    letter-spacing: 0.04em; margin: 0 0 8px; line-height: 1.05;
+  }
+  .end-title.win { color: #d7c48a; }
+  .end-title.dead { color: #ffb4bc; }
+  .end-sub { margin: 0 0 14px; color: #ddd4c8; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .stat {
+    background: #120f16; border: 1px solid #3a3040; padding: 10px 8px;
+  }
+  .stat b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .stat span { letter-spacing: 0.14em; font-size: 11px; color: #b7aa9e; }
+  .log {
+    max-height: 180px; overflow: auto; text-align: left;
+    background: #100e12; border: 1px solid #2e2832; padding: 6px 8px; margin-bottom: 6px;
+  }
+  .log div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 2px; border-bottom: 1px solid #241e28; }
+  .log .ok { color: #9dEeb4; }
+  .log .bad { color: #ffb0b8; }
+
+  #jumpscare {
+    position: fixed; inset: 0; z-index: 45;
+    background: radial-gradient(circle at 50% 42%, #4a0c12 0%, #050305 62%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px;
+  }
+  #jumpscare canvas {
+    width: min(78vw, 520px); height: auto;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    animation: lunge 0.28s ease-out both;
+    filter: drop-shadow(0 0 18px rgba(255, 40, 40, 0.45));
+  }
+  @keyframes lunge {
+    0% { transform: scale(0.2); filter: brightness(2.4); }
+    70% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+  #jumpscare h2 {
+    margin: 16px 0 6px; letter-spacing: 0.12em;
+    font-size: clamp(22px, 4vw, 40px); color: #ffe4e6;
+    text-shadow: 0 4px 0 #3a0610;
+  }
+  #jumpscare p { margin: 0; max-width: 640px; color: #ffd0d4; }
+
+  @media (max-width: 980px) {
+    body { overflow: auto; }
+    #screen-game { height: auto; min-height: 100%; }
+    .stage { grid-template-columns: 1fr; }
+    .peephole { width: min(86vw, 390px); height: min(52vh, 460px); }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .grain, .lamp, .bulb, .hall-dark, .actor, .sil .eye { animation: none !important; }
+    #app.shake { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="vignette"></div>
+  <div class="scan"></div>
+  <div class="grain"></div>
+  <div id="flash"></div>
+
+  <section id="screen-start" class="screen">
+    <div class="poster-lens" aria-hidden="true">
+      <div class="poster-hall">
+        <div class="sil">
+          <div class="head"><i class="eye l"></i><i class="eye r"></i></div>
+          <div class="body"></div>
+        </div>
+      </div>
+    </div>
+    <h1>DON'T OPEN<br>THE DOOR <span>2D</span></h1>
+    <p class="tag">TWELVE KNOCKS · ONE APARTMENT · TRUST THE FILE</p>
+    <div class="how">
+      <h2>HOW TO PLAY</h2>
+      <ul>
+        <li>Someone is at 4C. Compare the <b>peephole</b> with the <b>visitor file</b> — face, clothes, height marks, hands, scar, hat, and the hall mirror.</li>
+        <li class="good">LET IN people who match. <kbd>A</kbd></li>
+        <li class="bad">DON'T OPEN for anyone who doesn't. <kbd>D</kbd></li>
+        <li class="bad">One impostor inside, and the night ends.</li>
+        <li class="bad">Turn away three real people and they die in the hall.</li>
+        <li>You have 30 seconds. If the clock dies, the door stays shut.</li>
+        <li>A calm voice can lie. A frightened voice can be honest. The file does not lie.</li>
+      </ul>
+    </div>
+    <button type="button" class="start-btn" id="btn-start">START NIGHT</button>
+    <div class="best-line" id="best-start"></div>
+  </section>
+
+  <section id="screen-game" class="screen hidden">
+    <header class="topbar">
+      <div class="brand">DON'T OPEN THE DOOR 2D</div>
+      <div>NIGHT <b id="night">1</b></div>
+      <div>VISITOR <b id="vcount">1/12</b></div>
+      <div>REFUSALS LEFT <span class="hearts" id="hearts"></span></div>
+      <div>SCORE <b id="score">0</b></div>
+      <div>TIME <b class="clock" id="clock">30</b><span class="timebar" id="timebar"><i id="bar"></i></span></div>
+      <div class="pips" id="pips"></div>
+    </header>
+    <div class="floater" id="floater"></div>
+    <div class="stage">
+      <div class="door-col">
+        <div class="door" id="door">
+          <div class="apt">APT 4C</div>
+          <div class="knock-label">KNOCK</div>
+          <div class="lens">
+            <div class="peephole" id="peephole">
+              <div class="hall" id="hall">
+                <div class="lamp"></div>
+                <div class="bulb"></div>
+                <div class="floor"></div>
+                <div id="ticks"></div>
+                <div class="mirror" id="mirror"><div class="glint"></div></div>
+                <div class="actor" id="actor"></div>
+                <div class="hall-dark"></div>
+              </div>
+              <div class="glass-vignette"></div>
+              <div class="glass"></div>
+            </div>
+          </div>
+        </div>
+        <div class="speech">
+          <div class="who">THROUGH THE DOOR</div>
+          <p id="line"></p>
+        </div>
+      </div>
+      <div class="desk">
+        <article class="paper" id="paper">
+          <h3>VISITOR FILE</h3>
+          <div class="file-id" id="file-id"></div>
+          <div class="stamp">NIGHT<br>FILE</div>
+          <div class="mug" id="mug"></div>
+          <div id="file-rows"></div>
+          <div class="note" id="file-note"></div>
+        </article>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn in" id="btn-in">LET IN <kbd>A</kbd></button>
+      <button type="button" class="btn out" id="btn-out">DON'T OPEN <kbd>D</kbd></button>
+    </div>
+    <div class="feedback hidden" id="feedback">
+      <div class="ft" id="fb-title"></div>
+      <p id="fb-text"></p>
+      <div class="hint">CLICK OR PRESS A KEY TO CONTINUE</div>
+    </div>
+  </section>
+
+  <section id="screen-end" class="screen hidden">
+    <div class="end-card">
+      <h2 class="end-title" id="end-title"></h2>
+      <p class="end-sub" id="end-sub"></p>
+      <div class="stats">
+        <div class="stat"><b id="st-correct">0</b><span>CORRECT</span></div>
+        <div class="stat"><b id="st-wrong">0</b><span>WRONG</span></div>
+        <div class="stat"><b id="st-survived">NO</b><span>SURVIVED</span></div>
+        <div class="stat"><b id="st-score">0</b><span>SCORE</span></div>
+      </div>
+      <div class="log" id="log"></div>
+      <div class="best-line" id="best-end"></div>
+      <button type="button" class="again-btn" id="btn-again">PLAY AGAIN</button>
+    </div>
+  </section>
+
+  <div id="jumpscare" class="hidden">
+    <div id="scare-face"></div>
+    <h2>YOU LET THE WRONG ONE IN</h2>
+    <p id="scare-text"></p>
+  </div>
+</div>
+
+<script>
+const MARKS = [120, 150, 170, 190, 210];
+const EYE_SWAPS = [
+  ["#1d4e9e", "blue"],
+  ["#1e8a3a", "green"],
+  ["#8e96a3", "grey"],
+  ["#a81830", "red"]
+];
+const CLOTH_PALETTE = ["#c1121f", "#f4f1ea", "#f0c53a", "#163a86", "#111111", "#6b3fa0", "#e07a2f", "#1e6b45"];
+
+const ARCHETYPES = [
+  {
+    id: "edith", name: "Edith Hale", age: 78, role: "Neighbor, Apt 2B",
+    heightCm: 152, build: "elder", skin: "#e4c2a4", skinName: "fair",
+    hair: "bun", hairColor: "#d5d0c6", hairName: "grey bun",
+    eyes: "#5c3b24", eyeName: "brown", glasses: true, mustache: false, beard: false, mouth: "smile",
+    outfit: "coat", outfitColor: "#2f6a4a", outfitTrim: "#d9c7a2", outfitName: "green wool coat",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "cane",
+    mark: "mole", markName: "mole on the chin",
+    note: "Mole on the chin. Always brings the cane.",
+    realLines: ["Edith from 2B, dear. I brought your pie dish back.", "The hall lamp is dying again. Let an old woman sit."],
+    fakeLines: ["Open up, sweet thing. Grandmother is so hungry.", "I can hear your heartbeat through the wood."],
+    nervous: "Please, dear. Don't leave me alone out here."
+  },
+  {
+    id: "marcus", name: "Marcus Pell", age: 41, role: "Postal service",
+    heightCm: 178, build: "adult", skin: "#c48a5a", skinName: "tan",
+    hair: "short", hairColor: "#3a2414", hairName: "short brown hair",
+    eyes: "#5c3b24", eyeName: "brown", glasses: false, mustache: true, beard: false, mouth: "neutral",
+    outfit: "postal", outfitColor: "#2458a8", outfitTrim: "#d8d2c4", outfitName: "blue postal uniform",
+    hat: "cap", hatColor: "#2458a8", hatName: "blue postal cap", accessory: "bag",
+    mark: null, markName: "none",
+    note: "Regulation cap and satchel. Brown mustache.",
+    realLines: ["Post. Parcel for 4C. It needs a signature.", "Marcus Pell. The rain's bad — I'll wait if you're coming."],
+    fakeLines: ["I have a letter with your name written in teeth.", "Open. The bag is not empty. Neither am I."],
+    nervous: "Hey. Something just turned the hall corner. Please."
+  },
+  {
+    id: "jonah", name: "Jonah Ellis", age: 9, role: "Nephew, expected tonight",
+    heightCm: 132, build: "child", skin: "#f0c7a4", skinName: "fair",
+    hair: "messy", hairColor: "#e2b15a", hairName: "messy blonde hair",
+    eyes: "#2f7a3a", eyeName: "green", glasses: false, mustache: false, beard: false, mouth: "gap",
+    outfit: "hoodie", outfitColor: "#9e2b2b", outfitTrim: "#243044", outfitName: "red hoodie",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: null,
+    mark: "freckles", markName: "freckles across the nose",
+    note: "Freckles. One front tooth missing. Red hoodie.",
+    realLines: ["It's Jonah. Mom said I could stay here tonight.", "I brought my backpack. The hallway smells weird."],
+    fakeLines: ["Little boys get cold. Open the door.", "I lost a tooth. I found three more in the dark."],
+    nervous: "Please. There's a tall man at the bottom of the stairs."
+  },
+  {
+    id: "lena", name: "Officer Lena Grant", age: 36, role: "City police",
+    heightCm: 174, build: "adult", skin: "#c68658", skinName: "olive",
+    hair: "short", hairColor: "#1a120e", hairName: "short black hair",
+    eyes: "#5c3b24", eyeName: "brown", glasses: false, mustache: false, beard: false, mouth: "neutral",
+    outfit: "police", outfitColor: "#1a2744", outfitTrim: "#e1c15a", outfitName: "navy police uniform",
+    hat: "police", hatColor: "#1a2744", hatName: "police hat", accessory: null,
+    mark: "scar-left", markName: "scar on the left cheek",
+    note: "Old scar on the left cheek. Badge on the coat.",
+    realLines: ["Officer Grant. We're checking doors after a call on this floor.", "Lena Grant, badge 4418. I only need a look inside."],
+    fakeLines: ["OPEN THE DOOR. NOW.", "The badge is warm. It remembers every throat."],
+    nervous: "Please — I'm not supposed to beg. Open the door."
+  },
+  {
+    id: "rosa", name: "Rosa Ibarra", age: 34, role: "Neighbor, Apt 4B",
+    heightCm: 165, build: "adult", skin: "#c49a6c",
+    skinName: "olive",
+    hair: "wavy", hairColor: "#2a160e", hairName: "dark wavy hair",
+    eyes: "#5c3b24", eyeName: "brown", glasses: false, mustache: false, beard: false, mouth: "smile",
+    outfit: "cardigan", outfitColor: "#e0b23a", outfitTrim: "#6e3048", outfitName: "yellow cardigan",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "earrings",
+    mark: null, markName: "none",
+    note: "Yellow cardigan and gold hoop earrings.",
+    realLines: ["Rosa, 4B. I locked myself out again.", "It's Rosa. I can hear my kettle through the wall."],
+    fakeLines: ["Let me in. I want to stand where you stand.", "Your lock knows me. Your lock is tired."],
+    nervous: "Please, the lights died and I can't find my own door."
+  },
+  {
+    id: "petra", name: "Petra Sol", age: 29, role: "Night nurse, home visit",
+    heightCm: 170, build: "slim", skin: "#f0c8ad", skinName: "fair",
+    hair: "pony", hairColor: "#e6c56a", hairName: "blonde ponytail",
+    eyes: "#2a6fbe", eyeName: "blue", glasses: false, mustache: false, beard: false, mouth: "smile",
+    outfit: "scrubs", outfitColor: "#f3f5f4", outfitTrim: "#c5d0cb", outfitName: "white scrubs",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "stethoscope",
+    mark: null, markName: "none",
+    note: "White scrubs, blue eyes, stethoscope around the neck.",
+    realLines: ["Nurse Sol. I'm here for the ten o'clock check.", "Petra Sol. The agency sent me — I can wait."],
+    fakeLines: ["I need to listen to your chest. Open, so I can count.", "The stethoscope is quiet. You won't be."],
+    nervous: "Please. My patient downstairs stopped answering."
+  },
+  {
+    id: "alex", name: "Alex Dunn", age: 24, role: "Courier",
+    heightCm: 183, build: "adult", skin: "#d2a074", skinName: "light brown",
+    hair: "short", hairColor: "#4a2e18", hairName: "short brown hair",
+    eyes: "#7a6230", eyeName: "hazel", glasses: false, mustache: false, beard: true, mouth: "neutral",
+    outfit: "jacket", outfitColor: "#6b4226", outfitTrim: "#ece4d6", outfitName: "brown delivery jacket",
+    hat: "cap", hatColor: "#3e342c", hatName: "brown delivery cap", accessory: null,
+    mark: null, markName: "none",
+    note: "Brown jacket, delivery cap, short beard.",
+    realLines: ["Courier. Late drop for 4C. I just need this hallway off me.", "Alex Dunn. If you don't want the box, say so and I'll go."],
+    fakeLines: ["Sign with your hand. Leave the hand in the crack.", "I brought what you ordered. It is still moving."],
+    nervous: "Hey, can you get the door? I don't like this floor."
+  },
+  {
+    id: "quinn", name: "Father Paul Quinn", age: 63, role: "Parish priest",
+    heightCm: 180, build: "elder", skin: "#e6c4a8", skinName: "fair",
+    hair: "short", hairColor: "#c8c4bc", hairName: "short grey hair",
+    eyes: "#8a93a0", eyeName: "grey", glasses: false, mustache: false, beard: false, mouth: "smile",
+    outfit: "clerical", outfitColor: "#1a1a1a", outfitTrim: "#f4f4f4", outfitName: "black clerical suit",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "cross",
+    mark: null, markName: "none",
+    note: "White clerical collar. Small iron cross. Grey eyes.",
+    realLines: ["Father Quinn. I was told someone here asked for a blessing.", "It's Paul Quinn. I can pray in the hall if you'd rather."],
+    fakeLines: ["I unlearned the prayers. Let me in to remember yours.", "God is not in the hallway. I am."],
+    nervous: "Child, please. My voice isn't what frightens me."
+  },
+  {
+    id: "hank", name: "Hank Boggs", age: 52, role: "Building plumber",
+    heightCm: 176, build: "heavy", skin: "#d09878", skinName: "ruddy",
+    hair: "bald", hairColor: "#6a4a38", hairName: "bald",
+    eyes: "#5c3b24", eyeName: "brown", glasses: false, mustache: true, beard: false, mouth: "neutral",
+    outfit: "overalls", outfitColor: "#2a4e86", outfitTrim: "#cbb892", outfitName: "blue overalls",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "wrench",
+    mark: null, markName: "none",
+    note: "Bald, brown mustache, wrench in hand.",
+    realLines: ["Hank, from the boiler room. Your stack is leaking into 3C.", "Boggs. Five minutes and then I'm gone."],
+    fakeLines: ["The pipes told me your name. They want the door open.", "I can fit through more than pipes."],
+    nervous: "Buddy, open up. I heard breathing in the drain."
+  },
+  {
+    id: "mina", name: "Mina Cho", age: 21, role: "Student, Apt 5B",
+    heightCm: 160, build: "slim", skin: "#f0c9aa", skinName: "light",
+    hair: "bob", hairColor: "#1c1412", hairName: "black bob",
+    eyes: "#4a3424", eyeName: "brown", glasses: true, mustache: false, beard: false, mouth: "neutral",
+    outfit: "scarfcoat", outfitColor: "#2c333b", outfitTrim: "#6d3c86", outfitName: "charcoal coat, purple scarf",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "scarf",
+    mark: null, markName: "none",
+    note: "Round glasses, black bob, purple scarf.",
+    realLines: ["Mina from 5B. My key snapped off in the lock.", "It's Mina Cho. Sorry it's late. The rain ate my bag."],
+    fakeLines: ["I studied the shape of your eye through the glass.", "Let me in. I already know how your room is arranged."],
+    nervous: "Hello? Someone followed me up the stairs."
+  },
+  {
+    id: "samuel", name: "Samuel Okonkwo", age: 45, role: "Neighbor, Apt 5A",
+    heightCm: 186, build: "adult", skin: "#6b3e2a", skinName: "deep brown",
+    hair: "short", hairColor: "#1a120e", hairName: "short black hair",
+    eyes: "#5c3b24", eyeName: "brown", glasses: true, mustache: false, beard: false, mouth: "neutral",
+    outfit: "suit", outfitColor: "#5c656e", outfitTrim: "#f0ece4", outfitName: "grey suit",
+    hat: null, hatColor: "#000", hatName: "no hat", accessory: "briefcase",
+    mark: null, markName: "none",
+    note: "Grey suit, spectacles, briefcase.",
+    realLines: ["Samuel Okonkwo, 5A. The super sent me about the noise.", "It's Samuel. Building forms. This will be dull, I promise."],
+    fakeLines: ["I have come to fit inside your name.", "Open. I practiced your voice on the way up."],
+    nervous: "Friend, the stairwell is wrong tonight. Let me stand inside."
+  },
+  {
+    id: "lydia", name: "Lydia Voss", age: 67, role: "Aunt, invited",
+    heightCm: 158, build: "elder", skin: "#f0c8b0", skinName: "fair",
+    hair: "curls", hairColor: "#eeeae4", hairName: "white curls",
+    eyes: "#2a6fbe", eyeName: "blue", glasses: false, mustache: false, beard: false, mouth: "smile",
+    outfit: "dress", outfitColor: "#7a3a58", outfitTrim: "#f0c0d0", outfitName: "floral dress",
+    hat: "brim", hatColor: "#a31d2b", hatName: "red wide-brim hat", accessory: "pearls",
+    mark: null, markName: "none",
+    note: "Red hat, pearls, floral dress, blue eyes.",
+    realLines: ["Lydia, darling. You said eight, and I'm only a little late.", "It's your aunt. I wore the red hat so you'd know."],
+    fakeLines: ["I wore a face you like. Take the hat as proof.", "Auntie is at the door. Auntie is also under the hat."],
+    nervous: "Darling, don't make me stand here. I heard my name behind me."
+  }
+];
+
+const state = {
+  phase: "start",
+  night: 1,
+  visitors: [],
+  index: 0,
+  score: 0,
+  correct: 0,
+  wrong: 0,
+  mercy: 3,
+  survived: false,
+  outcome: "",
+  timeLeft: 30000,
+  raf: 0,
+  fbTimer: 0,
+  scareTimer: 0,
+  timerEnd: 0,
+  log: [],
+  current: null
+};
+
+const $ = (id) => document.getElementById(id);
+const app = $("app");
+const hall = $("hall");
+const actor = $("actor");
+const ticks = $("ticks");
+const mirror = $("mirror");
+const door = $("door");
+const peephole = $("peephole");
+
+function rand(n) { return Math.floor(Math.random() * n); }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v) => Math.max(0, Math.min(255, v));
+  const r = ch((n >> 16) + amt);
+  const g = ch(((n >> 8) & 255) + amt);
+  const b = ch((n & 255) + amt);
+  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function farColor(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  let best = CLOTH_PALETTE[0], bestD = -1;
+  CLOTH_PALETTE.forEach((c) => {
+    const m = parseInt(c.slice(1), 16);
+    const d = Math.abs((m >> 16) - r) + Math.abs(((m >> 8) & 255) - g) + Math.abs((m & 255) - b);
+    if (d > bestD) { bestD = d; best = c; }
+  });
+  return best;
+}
+function heightFraction(cm) {
+  const c = Math.max(120, Math.min(225, cm));
+  return 0.42 + (c - 120) * (0.40 / 105);
+}
+function bestScore() {
+  try { return +localStorage.getItem("dotd2d-best") || 0; } catch (e) { return 0; }
+}
+function saveBest() {
+  try {
+    const prev = bestScore();
+    if (state.score > prev) localStorage.setItem("dotd2d-best", String(state.score));
+  } catch (e) { /* private mode */ }
+}
+
+function cloneVisual(a) {
+  return {
+    name: a.name,
+    heightCm: a.heightCm,
+    build: a.build,
+    skin: a.skin,
+    skinName: a.skinName,
+    hair: a.hair,
+    hairColor: a.hairColor,
+    hairName: a.hairName,
+    eyes: a.eyes,
+    eyeName: a.eyeName,
+    glasses: a.glasses,
+    mustache: a.mustache,
+    beard: a.beard,
+    mouth: a.mouth,
+    outfit: a.outfit,
+    outfitColor: a.outfitColor,
+    outfitTrim: a.outfitTrim,
+    outfitName: a.outfitName,
+    hat: a.hat,
+    hatColor: a.hatColor,
+    hatName: a.hatName,
+    accessory: a.accessory,
+    mark: a.mark,
+    markName: a.markName,
+    blackEyes: false,
+    glowEyes: false,
+    horns: false,
+    shadow: false,
+    pale: false,
+    eyeWiden: false,
+    hands: "normal",
+    reflection: true
+  };
+}
+
+function otherName(name) {
+  const pool = ARCHETYPES.filter((a) => a.name !== name);
+  return pool[rand(pool.length)].name;
+}
+
+function applyMutation(kind, live, arch) {
+  if (kind === "eyes") {
+    const old = live.eyeName;
+    const options = EYE_SWAPS.filter((o) => o[1] !== old);
+    const pick = options[rand(options.length)];
+    live.eyes = pick[0];
+    live.eyeName = pick[1];
+    return { tell: "The eyes are " + pick[1] + ". The file says " + old + ".", label: "Doppelganger" };
+  }
+  if (kind === "blackeyes") {
+    const old = live.eyeName;
+    live.blackEyes = true;
+    live.eyes = "#050505";
+    return { tell: "The eyes are solid black. The file says " + old + ".", label: "Doppelganger" };
+  }
+  if (kind === "clothes") {
+    const old = live.outfitName;
+    live.outfitColor = farColor(live.outfitColor);
+    return { tell: "The clothes are the wrong color. The file says " + old + ".", label: "Doppelganger" };
+  }
+  if (kind === "mark") {
+    if (live.mark) {
+      const old = live.markName;
+      live.mark = null;
+      return { tell: "Missing the mark on the file: " + old + ".", label: "Doppelganger" };
+    }
+    live.mark = "scar-left";
+    live.markName = "scar on the left cheek";
+    return { tell: "There is a scar on the cheek. The file lists no scar.", label: "Doppelganger" };
+  }
+  if (kind === "hat") {
+    if (live.hat === "brim" && live.hatColor === "#a31d2b") {
+      live.hat = null;
+      live.hatName = "no hat";
+      return { tell: "The red hat is missing.", label: "Doppelganger" };
+    }
+    if (live.hat) {
+      const old = live.hatName;
+      live.hat = null;
+      live.hatName = "no hat";
+      return { tell: "No hat. The file says " + old + ".", label: "Doppelganger" };
+    }
+    live.hat = "brim";
+    live.hatColor = "#c1121f";
+    live.hatName = "red wide-brim hat";
+    return { tell: "They are wearing a red hat. The file says no hat.", label: "Doppelganger" };
+  }
+  if (kind === "glasses") {
+    if (live.glasses) {
+      live.glasses = false;
+      return { tell: "The glasses are missing.", label: "Doppelganger" };
+    }
+    live.glasses = true;
+    return { tell: "They are wearing glasses. The file shows none.", label: "Doppelganger" };
+  }
+  if (kind === "teeth") {
+    live.mouth = Math.random() < 0.5 ? "fangs" : "many";
+    const tell = live.mouth === "fangs" ? "The teeth are long and sharp." : "There are too many teeth.";
+    return { tell: tell, label: "Doppelganger" };
+  }
+  if (kind === "height") {
+    const from = live.heightCm;
+    live.heightCm = Math.min(222, from + 38);
+    return { tell: "They are far too tall for " + from + " cm on the file. Check the marks.", label: "Doppelganger" };
+  }
+  if (kind === "mirror") {
+    live.reflection = false;
+    return { tell: "The hall mirror is empty. Nothing is standing in it.", label: "Doppelganger" };
+  }
+  if (kind === "longfingers") {
+    live.hands = "long";
+    return { tell: "The fingers hang far too long.", label: "Doppelganger" };
+  }
+  if (kind === "name") {
+    const fake = otherName(arch.name);
+    return {
+      tell: "They called themselves " + fake + ". The file says " + arch.name + ".",
+      label: "Doppelganger",
+      line: "It's " + fake + ". You know me. Open the door."
+    };
+  }
+  if (kind === "grin") {
+    live.mouth = "grin";
+    live.eyeWiden = true;
+    return { tell: "The smile is split too wide, and the teeth are wrong.", label: "Smiling Man" };
+  }
+  if (kind === "pale") {
+    const old = live.skinName;
+    live.skin = "#c5c8b8";
+    live.skinName = "corpse pale";
+    live.pale = true;
+    return { tell: "The skin is corpse-pale and the eyes are sunken. The file says " + old + ".", label: "Pale Man" };
+  }
+  if (kind === "demon") {
+    live.horns = true;
+    live.skin = "#7c2a28";
+    live.eyes = "#ff2a1a";
+    live.eyeName = "red";
+    live.mouth = "fangs";
+    live.hands = "claws";
+    return { tell: "Horns, red eyes, fangs, and claws. The file is a living person.", label: "Demon" };
+  }
+  live.shadow = true;
+  live.blackEyes = true;
+  live.glowEyes = true;
+  live.reflection = false;
+  return { tell: "A shadow is wearing their shape. No face — and the mirror is empty.", label: "Shadow Figure" };
+}
+
+function pickLine(arch, impostor, overt) {
+  if (impostor) {
+    const creepy = overt ? 0.82 : 0.7;
+    if (Math.random() < creepy) return arch.fakeLines[rand(arch.fakeLines.length)];
+    return arch.realLines[rand(arch.realLines.length)];
+  }
+  if (Math.random() < 0.18) return arch.nervous;
+  return arch.realLines[rand(arch.realLines.length)];
+}
+
+function buildNight() {
+  const people = shuffle(ARCHETYPES.slice());
+  const flags = shuffle([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  const extras = shuffle(["eyes", "clothes", "mark", "hat", "mirror", "teeth", "height", "glasses", "blackeyes", "longfingers", "name"]);
+  const muts = shuffle(["shadow", "demon", "pale", "grin", extras[0], extras[1]]);
+  let mi = 0;
+  return people.map((arch) => {
+    const impostor = !!flags[people.indexOf(arch)];
+    const expected = cloneVisual(arch);
+    const live = cloneVisual(arch);
+    let tell = "";
+    let label = "";
+    let line = "";
+    if (impostor) {
+      const kind = muts[mi++];
+      const applied = applyMutation(kind, live, arch);
+      tell = applied.tell;
+      label = applied.label;
+      const overt = kind === "shadow" || kind === "demon" || kind === "pale" || kind === "grin";
+      line = applied.line || pickLine(arch, true, overt);
+    } else {
+      line = pickLine(arch, false, false);
+    }
+    return {
+      archId: arch.id,
+      fileName: arch.name,
+      age: arch.age,
+      role: arch.role,
+      note: arch.note,
+      expected: expected,
+      live: live,
+      impostor: impostor,
+      tell: tell,
+      monsterLabel: label,
+      line: line
+    };
+  });
+}
+
+function layoutFor(spec) {
+  if (spec.build === "child") {
+    return {
+      head: [18, 20, 44, 34], torso: [26, 56, 30, 28],
+      legL: [28, 84, 8, 28], legR: [44, 84, 8, 28],
+      footL: [26, 110, 12, 8], footR: [42, 110, 12, 8],
+      armL: [16, 58, 8, 22], armR: [56, 58, 8, 22],
+      handL: [15, 78, 10, 8], handR: [55, 78, 10, 8]
+    };
+  }
+  if (spec.build === "heavy") {
+    return {
+      head: [24, 16, 32, 30], torso: [14, 48, 52, 38],
+      legL: [22, 86, 14, 26], legR: [44, 86, 14, 26],
+      footL: [20, 110, 18, 8], footR: [42, 110, 18, 8],
+      armL: [4, 50, 12, 30], armR: [64, 50, 12, 30],
+      handL: [4, 78, 12, 10], handR: [64, 78, 12, 10]
+    };
+  }
+  if (spec.build === "slim") {
+    return {
+      head: [26, 16, 28, 30], torso: [28, 50, 24, 36],
+      legL: [30, 86, 8, 26], legR: [42, 86, 8, 26],
+      footL: [28, 110, 12, 8], footR: [40, 110, 12, 8],
+      armL: [18, 52, 8, 28], armR: [54, 52, 8, 28],
+      handL: [17, 78, 10, 10], handR: [53, 78, 10, 10]
+    };
+  }
+  return {
+    head: [24, 16, 32, 30], torso: [20, 50, 40, 36],
+    legL: [24, 86, 12, 26], legR: [44, 86, 12, 26],
+    footL: [22, 110, 16, 8], footR: [42, 110, 16, 8],
+    armL: [10, 52, 10, 28], armR: [60, 52, 10, 28],
+    handL: [10, 78, 10, 10], handR: [60, 78, 10, 10]
+  };
+}
+
+function paintFigure(g, spec) {
+  const p = (x, y, w, h, col) => {
+    if (!col) return;
+    g.fillStyle = col;
+    g.fillRect(x | 0, y | 0, w | 0, h | 0);
+  };
+  const L = layoutFor(spec);
+  const skin = spec.shadow ? "#16161e" : spec.skin;
+  const cloth = spec.shadow ? "#12121a" : spec.outfitColor;
+  const pants = spec.shadow ? "#101016" : pantsOf(spec);
+  const hair = spec.shadow ? "#1c1c26" : spec.hairColor;
+
+  if (!spec.shadow) {
+    g.fillStyle = "rgba(0,0,0,0.35)";
+    g.beginPath();
+    g.ellipse(40, 116, spec.build === "heavy" ? 26 : 18, 4, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  p(L.legL[0], L.legL[1], L.legL[2], L.legL[3], pants);
+  p(L.legR[0], L.legR[1], L.legR[2], L.legR[3], pants);
+  p(L.footL[0], L.footL[1], L.footL[2], L.footL[3], spec.shadow ? "#0c0c12" : "#1a1a1a");
+  p(L.footR[0], L.footR[1], L.footR[2], L.footR[3], spec.shadow ? "#0c0c12" : "#1a1a1a");
+
+  if (spec.outfit === "dress" && !spec.shadow) {
+    p(L.torso[0] - 6, L.torso[1] + L.torso[3] - 8, L.torso[2] + 12, 34, cloth);
+    const flowers = [[8, 6], [18, 14], [28, 4], [14, 24], [26, 22]];
+    flowers.forEach((f, i) => p(L.torso[0] - 4 + f[0], L.torso[1] + 20 + f[1], 4, 4, i % 2 ? "#f0c0d0" : "#f3e2b0"));
+  }
+
+  p(L.torso[0], L.torso[1], L.torso[2], L.torso[3], cloth);
+  p(L.armL[0], L.armL[1], L.armL[2], L.armL[3], cloth);
+  p(L.armR[0], L.armR[1], L.armR[2], L.armR[3], cloth);
+  paintOutfit(p, spec, L, cloth);
+  paintHands(p, spec, L, skin);
+
+  const head = L.head;
+  if (spec.outfit === "hoodie") {
+    p(head[0] - 2, head[1] + 6, 5, head[3] - 6, cloth);
+    p(head[0] + head[2] - 3, head[1] + 6, 5, head[3] - 6, cloth);
+    p(head[0] + 2, head[1] - 2, head[2] - 4, 8, cloth);
+  }
+
+  p(head[0] - 4, head[1] + 10, 4, 8, skin);
+  p(head[0] + head[2], head[1] + 10, 4, 8, skin);
+  p(head[0], head[1], head[2], head[3], skin);
+  p(head[0] + head[2] / 2 - 4, head[1] + head[3] - 2, 8, 6, skin);
+
+  if (!spec.shadow && spec.hair !== "bald") paintHair(p, spec, head, hair);
+  if (spec.horns) {
+    p(head[0] + 2, head[1] - 8, 6, 8, "#e6d7b0");
+    p(head[0] + 4, head[1] - 12, 3, 6, "#e6d7b0");
+    p(head[0] + head[2] - 8, head[1] - 8, 6, 8, "#e6d7b0");
+    p(head[0] + head[2] - 7, head[1] - 12, 3, 6, "#e6d7b0");
+  }
+  paintFace(p, spec, head, skin);
+  paintHat(p, spec, head);
+  paintAccessory(p, spec, L, head);
+
+  if (spec.shadow) {
+    p(L.torso[0] - 1, L.torso[1], 2, L.torso[3], "#6a6480");
+    p(head[0] - 1, head[1], 2, head[3], "#6a6480");
+  }
+}
+
+function pantsOf(spec) {
+  switch (spec.outfit) {
+    case "hoodie": return "#243044";
+    case "postal": return "#16345f";
+    case "police": return "#12192c";
+    case "scrubs": return "#d5ddd8";
+    case "suit": return "#3e4652";
+    case "clerical": return "#141414";
+    case "overalls": return spec.outfitColor;
+    case "dress": return spec.outfitColor;
+    case "scarfcoat": return "#22262c";
+    default: return shade(spec.outfitColor, -30);
+  }
+}
+
+function paintOutfit(p, spec, L, cloth) {
+  const t = L.torso;
+  const mid = t[0] + (t[2] >> 1);
+  if (spec.shadow) return;
+  if (spec.outfit === "coat" || spec.outfit === "cardigan" || spec.outfit === "scarfcoat") {
+    p(mid - 1, t[1] + 6, 3, t[3] - 10, shade(cloth, 30));
+    for (let i = 0; i < 3; i++) p(mid - 2, t[1] + 10 + i * 8, 3, 3, "#f0e2c0");
+  }
+  if (spec.outfit === "cardigan") {
+    p(t[0] + 4, t[1] + 4, t[2] - 8, 8, spec.outfitTrim);
+  }
+  if (spec.outfit === "postal") {
+    p(t[0] + 6, t[1] + 4, t[2] - 12, t[3] - 10, "#1a3f78");
+    p(t[0] + t[2] - 8, t[1] + 8, 5, 6, "#e6c35c");
+  }
+  if (spec.outfit === "police") {
+    p(mid - 2, t[1], 4, 10, "#d8c8a4");
+    p(t[0] + 6, t[1] + 12, 7, 8, "#e1c15a");
+    p(t[0], t[1] + t[3] - 6, t[2], 5, "#0e1424");
+  }
+  if (spec.outfit === "scrubs") {
+    p(mid - 6, t[1], 12, 8, shade(cloth, -12));
+    p(t[0] + 6, t[1] + 12, 8, 8, "#f7f7f7");
+    p(t[0] + 9, t[1] + 13, 2, 6, "#c4283a");
+    p(t[0] + 7, t[1] + 15, 6, 2, "#c4283a");
+  }
+  if (spec.outfit === "jacket") {
+    p(mid, t[1] + 2, 2, t[3] - 4, shade(cloth, 40));
+    p(t[0] + 4, t[1] + 2, t[2] - 8, 4, spec.outfitTrim);
+  }
+  if (spec.outfit === "clerical") {
+    p(mid - 6, t[1], 12, 6, "#f4f4f4");
+    p(mid - 2, t[1], 4, 10, "#f4f4f4");
+  }
+  if (spec.outfit === "overalls") {
+    p(t[0] + 8, t[1], t[2] - 16, 12, spec.outfitTrim);
+    p(t[0] + 6, t[1], 5, t[3], cloth);
+    p(t[0] + t[2] - 11, t[1], 5, t[3], cloth);
+    p(t[0] + 6, t[1] + 2, 4, 3, "#e1c15a");
+  }
+  if (spec.outfit === "suit") {
+    p(t[0] + 2, t[1], 8, 14, shade(cloth, 16));
+    p(t[0] + t[2] - 10, t[1], 8, 14, shade(cloth, 16));
+    p(mid - 2, t[1] + 8, 4, 16, "#7a2434");
+    p(mid - 5, t[1], 10, 6, spec.outfitTrim);
+  }
+  if (spec.outfit === "scarfcoat") {
+    p(t[0] + 2, t[1], t[2] - 4, 7, spec.outfitTrim);
+    p(t[0] + t[2] - 10, t[1] + 5, 6, 16, spec.outfitTrim);
+  }
+  if (spec.outfit === "coat") {
+    p(t[0] - 2, t[1] + t[3] - 4, t[2] + 4, 12, cloth);
+  }
+}
+
+function paintHands(p, spec, L, skin) {
+  const drawLong = (h, claw) => {
+    const x = h[0], y = h[1] + h[3] - 2;
+    p(x, y, h[2], 6, skin);
+    p(x, y + 5, 2, 16, skin);
+    p(x + 3, y + 5, 2, 20, skin);
+    p(x + 6, y + 5, 2, 14, skin);
+    if (claw) {
+      p(x, y + 19, 2, 4, "#1a1a1a");
+      p(x + 3, y + 23, 2, 4, "#1a1a1a");
+      p(x + 6, y + 17, 2, 4, "#1a1a1a");
+    }
+  };
+  if (spec.hands === "long" || spec.hands === "claws") {
+    drawLong(L.handL, spec.hands === "claws");
+    drawLong(L.handR, spec.hands === "claws");
+    return;
+  }
+  p(L.handL[0], L.handL[1], L.handL[2], L.handL[3], skin);
+  p(L.handR[0], L.handR[1], L.handR[2], L.handR[3], skin);
+  p(L.handL[0], L.handL[1] + L.handL[3] - 2, 2, 4, skin);
+  p(L.handL[0] + 3, L.handL[1] + L.handL[3] - 2, 2, 5, skin);
+  p(L.handR[0] + L.handR[2] - 4, L.handR[1] + L.handR[3] - 2, 2, 4, skin);
+}
+
+function paintHair(p, spec, head, col) {
+  const x = head[0], y = head[1], w = head[2], h = head[3];
+  if (spec.hair === "messy") {
+    p(x + 4, y - 6, 5, 8, col);
+    p(x + 14, y - 8, 5, 10, col);
+    p(x + 26, y - 5, 6, 8, col);
+    p(x + 2, y, w - 4, 8, col);
+    return;
+  }
+  if (spec.hair !== "bald") p(x + 1, y - 3, w - 2, 10, col);
+  if (spec.hair === "bob" || spec.hair === "wavy" || spec.hair === "curls") {
+    p(x - 3, y + 4, 6, h - 4, col);
+    p(x + w - 3, y + 4, 6, h - 4, col);
+  }
+  if (spec.hair === "wavy") {
+    p(x - 4, y + h - 8, 6, 10, col);
+    p(x + w - 2, y + h - 10, 6, 12, col);
+  }
+  if (spec.hair === "bun") p(x + w - 14, y - 12, 14, 14, col);
+  if (spec.hair === "pony") p(x + w - 6, y + 8, 8, 20, col);
+  if (spec.hair === "curls") {
+    p(x - 4, y - 4, 10, 10, col);
+    p(x + w - 8, y - 6, 12, 12, col);
+    p(x + 8, y - 6, 12, 8, col);
+  }
+}
+
+function paintFace(p, spec, head, skin) {
+  const x = head[0], y = head[1], w = head[2], h = head[3];
+  const eyeY = y + Math.round(h * 0.38);
+  const eye1 = x + Math.round(w * 0.16);
+  const eye2 = x + Math.round(w * 0.56);
+  const mouthY = y + Math.round(h * 0.68);
+  const mouthX = x + Math.round(w * 0.26);
+
+  if (spec.build === "elder" && !spec.shadow) {
+    p(x + 6, y + 8, w - 12, 1, shade(skin, -35));
+    p(x + 8, y + 11, w - 16, 1, shade(skin, -35));
+  }
+  if (spec.pale) {
+    p(eye1 - 2, eyeY - 3, 12, 2, "#7d8378");
+    p(eye2 - 2, eyeY - 3, 12, 2, "#7d8378");
+  }
+
+  const drawEye = (ex) => {
+    if (spec.blackEyes || spec.shadow) {
+      p(ex, eyeY, 9, 7, "#07070c");
+      if (spec.glowEyes) p(ex + 3, eyeY + 2, 3, 3, "#f2e7b0");
+      else if (spec.eyes === "#ff2a1a") p(ex + 3, eyeY + 2, 3, 3, "#ff2a1a");
+      return;
+    }
+    if (spec.eyeWiden) {
+      p(ex - 1, eyeY - 2, 11, 10, "#f7f4ee");
+      p(ex + 2, eyeY + 1, 6, 6, spec.eyes);
+      p(ex + 4, eyeY + 3, 2, 2, "#140e0c");
+      return;
+    }
+    p(ex, eyeY, 9, 7, "#f7f4ee");
+    p(ex + 2, eyeY + 1, 5, 5, spec.eyes);
+    p(ex + 4, eyeY + 3, 2, 2, "#140e0c");
+  };
+  drawEye(eye1);
+  drawEye(eye2);
+
+  const brow = spec.shadow ? "#2a2a34" : shade(spec.hair === "bald" ? "#4a3428" : spec.hairColor, spec.horns ? -10 : 0);
+  if (spec.horns) {
+    p(eye1, eyeY - 4, 8, 2, brow);
+    p(eye1 + 5, eyeY - 6, 4, 2, brow);
+    p(eye2, eyeY - 6, 4, 2, brow);
+    p(eye2 + 2, eyeY - 4, 8, 2, brow);
+  } else if (!spec.shadow) {
+    p(eye1, eyeY - 4, 9, 2, brow);
+    p(eye2, eyeY - 4, 9, 2, brow);
+  }
+
+  if (spec.glasses) {
+    frameEye(p, eye1 - 2, eyeY - 2);
+    frameEye(p, eye2 - 2, eyeY - 2);
+    p(eye1 + 9, eyeY + 1, Math.max(2, eye2 - eye1 - 10), 2, "#1b1b1b");
+  }
+
+  p(x + (w >> 1) - 1, eyeY + 8, 3, 4, spec.shadow ? "#22222c" : shade(skin, -28));
+
+  if (spec.mustache && !spec.shadow) p(mouthX - 1, mouthY - 3, 16, 3, spec.hairColor);
+  paintMouth(p, spec, x, w, mouthX, mouthY);
+  if (spec.beard && !spec.shadow) {
+    p(x + 4, mouthY - 2, 4, 10, spec.hairColor);
+    p(x + w - 8, mouthY - 2, 4, 10, spec.hairColor);
+    p(x + 6, y + h - 6, w - 12, 5, spec.hairColor);
+  }
+
+  if (!spec.shadow && spec.mark === "scar-left") {
+    p(x + 3, eyeY + 6, 2, 10, "#8a2436");
+    p(x + 5, eyeY + 8, 2, 6, "#8a2436");
+  }
+  if (!spec.shadow && spec.mark === "mole") p(x + (w >> 1) - 1, y + h - 7, 3, 3, "#3a2418");
+  if (!spec.shadow && spec.mark === "freckles") {
+    [[6, 8], [10, 12], [w - 10, 8], [w - 14, 13], [w / 2, 10]].forEach((d) => p(x + d[0], eyeY + d[1], 2, 2, shade(skin, -45)));
+  }
+  if (spec.build === "child" && !spec.shadow) {
+    p(x + 3, eyeY + 8, 5, 2, "#e7a090");
+    p(x + w - 8, eyeY + 8, 5, 2, "#e7a090");
+  }
+  if (spec.pale) {
+    p(mouthX, mouthY + 4, 12, 2, "#6d8094");
+  }
+}
+
+function frameEye(p, x, y) {
+  p(x, y, 13, 1, "#161616");
+  p(x, y + 9, 13, 1, "#161616");
+  p(x, y, 1, 10, "#161616");
+  p(x + 12, y, 1, 10, "#161616");
+}
+
+function paintMouth(p, spec, hx, hw, mx, my) {
+  if (spec.shadow) {
+    p(mx + 2, my + 4, 8, 2, "#2a2418");
+    return;
+  }
+  if (spec.mouth === "grin") {
+    p(hx - 1, my - 1, hw + 2, 10, "#5a1018");
+    p(hx + 1, my + 1, hw - 2, 5, "#f4f0e6");
+    for (let i = 0; i < 6; i++) p(hx + 3 + i * Math.max(3, (hw / 7) | 0), my + 1, 1, 5, "#4a1016");
+    return;
+  }
+  if (spec.mouth === "fangs") {
+    p(mx - 1, my, 16, 7, "#5a1018");
+    p(mx + 1, my + 1, 12, 3, "#f4f0e6");
+    p(mx + 2, my + 3, 3, 6, "#f7f4ee");
+    p(mx + 10, my + 3, 3, 6, "#f7f4ee");
+    return;
+  }
+  if (spec.mouth === "many") {
+    p(mx - 2, my, 18, 7, "#5a1018");
+    for (let i = 0; i < 7; i++) p(mx + i * 2, my + 1, 1, 4, "#f7f4ee");
+    return;
+  }
+  if (spec.mouth === "gap") {
+    p(mx, my, 14, 6, "#5a1018");
+    p(mx + 1, my + 1, 5, 3, "#f7f4ee");
+    p(mx + 8, my + 1, 5, 3, "#f7f4ee");
+    return;
+  }
+  if (spec.mouth === "smile") {
+    p(mx, my + 2, 14, 2, "#7a3033");
+    p(mx + 1, my, 12, 2, "#7a3033");
+    p(mx + 2, my + 2, 10, 2, "#f3ece4");
+    return;
+  }
+  p(mx, my + 3, 14, 2, "#7a3033");
+}
+
+function paintHat(p, spec, head) {
+  if (!spec.hat) return;
+  const x = head[0], y = head[1], w = head[2];
+  const col = spec.shadow ? "#2a2a34" : spec.hatColor;
+  if (spec.hat === "cap" || spec.hat === "police") {
+    p(x + 2, y - 10, w - 4, 12, col);
+    p(x - 4, y, w + 8, 4, shade(col, -12));
+    if (spec.hat === "police") p(x + (w >> 1) - 2, y - 8, 5, 5, spec.shadow ? "#444" : "#e1c15a");
+  } else if (spec.hat === "brim") {
+    p(x + 4, y - 12, w - 8, 10, col);
+    p(x - 8, y - 3, w + 16, 4, col);
+  }
+}
+
+function paintAccessory(p, spec, L, head) {
+  if (spec.shadow) return;
+  const t = L.torso;
+  const mid = t[0] + (t[2] >> 1);
+  if (spec.accessory === "cane") {
+    p(6, 62, 3, 54, "#6b4a2c");
+    p(3, 60, 10, 3, "#d7c08a");
+  } else if (spec.accessory === "bag") {
+    p(L.armL[0] - 6, t[1] + 14, 14, 16, "#6a4428");
+    p(L.armL[0] - 4, t[1] + 12, 10, 3, "#3a2a1c");
+  } else if (spec.accessory === "stethoscope") {
+    p(mid - 10, t[1] + 2, 20, 2, "#8aa0a8");
+    p(mid - 10, t[1] + 2, 2, 16, "#8aa0a8");
+    p(mid + 8, t[1] + 2, 2, 16, "#8aa0a8");
+    p(mid - 3, t[1] + 16, 6, 5, "#d5dee2");
+  } else if (spec.accessory === "cross") {
+    p(mid - 1, t[1] + 12, 3, 10, "#d7c27a");
+    p(mid - 4, t[1] + 15, 9, 3, "#d7c27a");
+  } else if (spec.accessory === "wrench") {
+    p(L.handR[0] + 2, L.handR[1] - 2, 3, 18, "#b7c0c6");
+    p(L.handR[0] - 1, L.handR[1] + 12, 9, 3, "#b7c0c6");
+  } else if (spec.accessory === "briefcase") {
+    p(L.handR[0] - 2, L.handR[1] + 4, 16, 12, "#2c261f");
+    p(L.handR[0] + 4, L.handR[1] + 1, 6, 4, "#d7c08a");
+  } else if (spec.accessory === "pearls") {
+    for (let i = 0; i < 5; i++) p(mid - 10 + i * 4, t[1] - 2, 3, 3, "#f7f4ee");
+  } else if (spec.accessory === "earrings") {
+    p(head[0] - 3, head[1] + 16, 3, 4, "#e1c15a");
+    p(head[0] + head[2], head[1] + 16, 3, 4, "#e1c15a");
+  } else if (spec.accessory === "scarf") {
+    p(t[0] + 1, t[1], t[2] - 2, 7, spec.outfitTrim);
+    p(t[0] + t[2] - 8, t[1] + 4, 6, 18, spec.outfitTrim);
+  }
+}
+
+function cropY(src) {
+  const g = src.getContext("2d");
+  const w = src.width, h = src.height;
+  const data = g.getImageData(0, 0, w, h).data;
+  let minY = h, maxY = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 12) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxY < minY) return src;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = maxY - minY + 1;
+  const cg = c.getContext("2d");
+  cg.imageSmoothingEnabled = false;
+  cg.drawImage(src, 0, minY, w, c.height, 0, 0, w, c.height);
+  return c;
+}
+
+function makeSprite(spec) {
+  const c = document.createElement("canvas");
+  c.width = 80;
+  c.height = 124;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  paintFigure(g, spec);
+  return cropY(c);
+}
+
+function makeFace(spec) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 96;
+  const g = c.getContext("2d");
+  const p = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const skin = spec.shadow ? "#14141c" : spec.skin;
+  p(10, 16, 76, 70, skin);
+  if (spec.horns) {
+    p(16, 2, 10, 18, "#eadcba");
+    p(70, 2, 10, 18, "#eadcba");
+  }
+  if (!spec.shadow && spec.hair !== "bald") {
+    p(12, 8, 72, 16, spec.hairColor);
+    if (spec.hair === "bob" || spec.hair === "wavy" || spec.hair === "curls" || spec.hair === "pony") {
+      p(6, 18, 12, 40, spec.hairColor);
+      p(78, 18, 12, 40, spec.hairColor);
+    }
+  }
+  if (spec.hat) {
+    p(18, 4, 60, 16, spec.shadow ? "#222" : spec.hatColor);
+    p(8, 16, 80, 6, spec.shadow ? "#222" : spec.hatColor);
+  }
+  const eye = (x) => {
+    if (spec.blackEyes || spec.shadow) {
+      p(x, 40, 20, 14, "#07070c");
+      p(x + 7, 44, 6, 6, spec.glowEyes ? "#f4e7b0" : (spec.eyes === "#ff2a1a" ? "#ff2a1a" : "#07070c"));
+    } else {
+      p(x, 40, 20, 16, "#f7f4ee");
+      p(x + 5, 44, 10, 10, spec.eyes);
+      p(x + 8, 47, 4, 4, "#120c0a");
+    }
+  };
+  eye(20);
+  eye(56);
+  if (spec.glasses) {
+    p(16, 36, 28, 2, "#111"); p(16, 56, 28, 2, "#111"); p(16, 36, 2, 22, "#111"); p(42, 36, 2, 22, "#111");
+    p(52, 36, 28, 2, "#111"); p(52, 56, 28, 2, "#111"); p(52, 36, 2, 22, "#111"); p(78, 36, 2, 22, "#111");
+    p(44, 44, 8, 2, "#111");
+  }
+  if (spec.mouth === "grin") {
+    p(8, 66, 80, 18, "#5a1018");
+    p(12, 70, 72, 8, "#f4f0e6");
+  } else if (spec.mouth === "fangs" || spec.horns) {
+    p(28, 66, 40, 16, "#5a1018");
+    p(34, 78, 6, 10, "#f7f4ee");
+    p(56, 78, 6, 10, "#f7f4ee");
+  } else if (spec.mouth === "many") {
+    p(24, 68, 48, 12, "#5a1018");
+    for (let i = 0; i < 8; i++) p(28 + i * 5, 70, 3, 8, "#f7f4ee");
+  } else {
+    p(30, 72, 36, 6, "#6a3033");
+  }
+  if (spec.mark === "scar-left") p(14, 52, 4, 16, "#8a2436");
+  if (spec.pale) {
+    p(16, 36, 28, 4, "#6e756c");
+    p(54, 36, 28, 4, "#6e756c");
+  }
+  return c;
+}
+
+function clearTimers() {
+  cancelAnimationFrame(state.raf);
+  clearTimeout(state.fbTimer);
+  clearTimeout(state.scareTimer);
+}
+
+function showScreen(name) {
+  $("screen-start").classList.toggle("hidden", name !== "start");
+  $("screen-game").classList.toggle("hidden", name !== "game");
+  $("screen-end").classList.toggle("hidden", name !== "end");
+  $("jumpscare").classList.add("hidden");
+}
+
+function renderHearts() {
+  const box = $("hearts");
+  box.replaceChildren();
+  for (let i = 0; i < 3; i++) {
+    const h = document.createElement("i");
+    h.className = "heart" + (i < state.mercy ? "" : " off");
+    box.appendChild(h);
+  }
+}
+
+function renderPips() {
+  const box = $("pips");
+  box.replaceChildren();
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement("i");
+    if (i < state.log.length) s.className = state.log[i].correct ? "ok" : "bad";
+    else if (i === state.index && state.phase === "play") s.className = "now";
+    box.appendChild(s);
+  }
+}
+
+function updateHud() {
+  $("night").textContent = String(state.night);
+  const n = Math.min(12, state.index + 1);
+  $("vcount").textContent = n + "/12";
+  $("score").textContent = String(state.score);
+  renderHearts();
+  renderPips();
+}
+
+function setButtons(on) {
+  $("btn-in").disabled = !on;
+  $("btn-out").disabled = !on;
+}
+
+function layoutFigure(cm) {
+  const hallH = hall.clientHeight || 460;
+  const floor = Math.round(hallH * 0.09);
+  const h = Math.max(80, Math.round(hallH * heightFraction(cm)));
+  actor.style.bottom = floor + "px";
+  actor.style.height = h + "px";
+  const canvas = actor.querySelector("canvas");
+  if (canvas) canvas.style.height = h + "px";
+  ticks.querySelectorAll(".tick").forEach((t) => {
+    const y = floor + Math.round(hallH * heightFraction(+t.dataset.cm));
+    t.style.bottom = y + "px";
+  });
+}
+
+function renderFile(v) {
+  const e = v.expected;
+  $("file-id").textContent = "APT 4C  ·  REG-" + String(state.index + 1).padStart(2, "0") + "  ·  NIGHT " + state.night;
+  const mug = $("mug");
+  mug.replaceChildren(makeSprite(e));
+  const rows = $("file-rows");
+  rows.replaceChildren();
+  const add = (k, val, swatch, big) => {
+    const d = document.createElement("div");
+    d.className = "row" + (big ? " big" : "");
+    const lk = document.createElement("span");
+    lk.className = "k";
+    lk.textContent = k;
+    const lv = document.createElement("span");
+    lv.className = "val";
+    if (swatch) {
+      const chip = document.createElement("i");
+      chip.className = "swatch";
+      chip.style.background = swatch;
+      lv.appendChild(chip);
+    }
+    lv.appendChild(document.createTextNode(val));
+    d.append(lk, lv);
+    rows.appendChild(d);
+  };
+  add("NAME", e.name, null, true);
+  add("AGE", String(v.age));
+  add("ROLE", v.role);
+  add("HEIGHT", e.heightCm + " cm", null, true);
+  add("SKIN", e.skinName, e.skin);
+  add("EYES", e.eyeName, e.eyes);
+  add("HAIR", e.hairName);
+  add("CLOTHES", e.outfitName, e.outfitColor);
+  add("HAT", e.hatName, e.hat ? e.hatColor : null);
+  add("HANDS", "normal length");
+  add("MARK", e.markName);
+  add("MIRROR", "reflection expected");
+  $("file-note").textContent = v.note + " Voice is not proof.";
+}
+
+function renderVisitor(v) {
+  actor.classList.toggle("ghost", !!v.live.shadow);
+  actor.replaceChildren(makeSprite(v.live));
+  layoutFigure(v.live.heightCm);
+  const glint = mirror.querySelector(".glint");
+  mirror.replaceChildren();
+  if (v.live.reflection) mirror.appendChild(makeSprite(v.live));
+  mirror.appendChild(glint);
+  $("line").textContent = v.line;
+  renderFile(v);
+  peephole.classList.remove("opening");
+  updateHud();
+}
+
+function knock() {
+  door.classList.remove("knock");
+  void door.offsetWidth;
+  door.classList.add("knock");
+}
+
+function startTimer() {
+  state.timerEnd = performance.now() + 30000;
+  const tick = (now) => {
+    if (state.phase !== "play") return;
+    state.timeLeft = Math.max(0, state.timerEnd - now);
+    const secs = Math.ceil(state.timeLeft / 1000);
+    const clock = $("clock");
+    const bar = $("bar");
+    const wrap = $("timebar");
+    clock.textContent = String(secs);
+    const pct = (state.timeLeft / 30000) * 100;
+    bar.style.width = pct + "%";
+    clock.classList.toggle("danger", secs <= 10);
+    wrap.classList.toggle("danger", secs <= 10);
+    if (state.timeLeft <= 0) {
+      decide(false, "timeout");
+      return;
+    }
+    state.raf = requestAnimationFrame(tick);
+  };
+  state.raf = requestAnimationFrame(tick);
+}
+
+function showVisitor() {
+  if (state.index >= 12) {
+    state.outcome = "win";
+    state.survived = true;
+    showEnd();
+    return;
+  }
+  state.phase = "play";
+  state.current = state.visitors[state.index];
+  $("feedback").classList.add("hidden");
+  setButtons(true);
+  renderVisitor(state.current);
+  knock();
+  startTimer();
+}
+
+function flash(color, soft) {
+  const el = $("flash");
+  el.style.background = color;
+  el.classList.remove("on", "soft");
+  void el.offsetWidth;
+  el.classList.add(soft ? "soft" : "on");
+  setTimeout(() => el.classList.remove("on", "soft"), soft ? 160 : 220);
+}
+
+function shake() {
+  app.classList.remove("shake");
+  void app.offsetWidth;
+  app.classList.add("shake");
+}
+
+function showFeedback(good, title, text) {
+  state.phase = "feedback";
+  const box = $("feedback");
+  box.classList.remove("hidden", "good", "bad");
+  box.classList.add(good ? "good" : "bad");
+  $("fb-title").textContent = title;
+  $("fb-text").textContent = text;
+  updateHud();
+  clearTimeout(state.fbTimer);
+  state.fbTimer = setTimeout(advance, 2400);
+}
+
+function decide(wantIn, how) {
+  if (state.phase !== "play") return;
+  state.phase = "resolving";
+  cancelAnimationFrame(state.raf);
+  setButtons(false);
+  const v = state.current;
+  const timedOut = how === "timeout";
+  const letIn = !!wantIn && !timedOut;
+  const correct = letIn !== v.impostor;
+  const fatal = letIn && v.impostor;
+  let gain = 0;
+  if (correct) {
+    const secs = timedOut ? 0 : Math.ceil(state.timeLeft / 1000);
+    gain = 100 + secs * 2;
+    state.score += gain;
+    state.correct += 1;
+  } else {
+    state.wrong += 1;
+    if (!v.impostor) state.mercy -= 1;
+  }
+  state.log.push({
+    name: v.fileName,
+    correct: correct,
+    action: letIn ? "LET IN" : "SHUT",
+    detail: v.impostor ? v.tell : "Matched the file."
+  });
+  if (!fatal && !correct) shake();
+  if (correct) flash("#39d98a", true);
+  else if (!fatal) flash("#ff1a1a", false);
+  if (letIn) {
+    peephole.classList.remove("opening");
+    void peephole.offsetWidth;
+    peephole.classList.add("opening");
+  }
+  if (gain) {
+    const floater = $("floater");
+    floater.textContent = "+" + gain;
+    floater.classList.remove("show");
+    void floater.offsetWidth;
+    floater.classList.add("show");
+  }
+  updateHud();
+
+  if (fatal) {
+    state.outcome = "impostor";
+    state.scareTimer = setTimeout(() => doScare(v), 260);
+    return;
+  }
+  if (state.mercy <= 0) state.outcome = "mercy";
+  else if (state.index === 11) {
+    state.outcome = "win";
+    state.survived = true;
+  }
+
+  let text;
+  if (correct && !v.impostor) text = "They match the file. The door knows them.";
+  else if (correct && v.impostor) text = (v.monsterLabel ? v.monsterLabel + ". " : "") + v.tell;
+  else text = "They matched the file. An innocent person was left in the hall.";
+  if (timedOut) text = "Time ran out — that counts as keeping the door shut. " + text;
+  showFeedback(correct, correct ? "CORRECT" : "WRONG", text);
+}
+
+function doScare(v) {
+  state.phase = "scare";
+  flash("#ffffff", false);
+  setTimeout(() => flash("#ff1a1a", false), 60);
+  shake();
+  const face = $("scare-face");
+  face.replaceChildren(makeFace(v.live));
+  const who = v.monsterLabel ? v.monsterLabel + " got inside. " : "";
+  $("scare-text").textContent = who + v.fileName + " was on the file. " + v.tell;
+  $("jumpscare").classList.remove("hidden");
+  clearTimeout(state.scareTimer);
+  state.scareTimer = setTimeout(showEnd, 2600);
+}
+
+function advance() {
+  if (state.phase !== "feedback") return;
+  state.phase = "advancing";
+  clearTimeout(state.fbTimer);
+  if (state.outcome) {
+    showEnd();
+    return;
+  }
+  state.index += 1;
+  showVisitor();
+}
+
+function showEnd() {
+  if (state.phase === "end") return;
+  clearTimers();
+  state.phase = "end";
+  state.survived = state.outcome === "win";
+  saveBest();
+  const title = $("end-title");
+  title.classList.remove("win", "dead");
+  if (state.outcome === "win") {
+    title.textContent = "YOU SURVIVED THE NIGHT";
+    title.classList.add("win");
+    $("end-sub").textContent = "The hall goes quiet. Twelve knocks, and the lock is still yours. Dawn is a thin line under the door.";
+  } else if (state.outcome === "impostor") {
+    title.textContent = "YOU LET THE WRONG ONE IN";
+    title.classList.add("dead");
+    const last = state.log[state.log.length - 1];
+    $("end-sub").textContent = last ? last.detail : "The file did not match the thing in the hall.";
+  } else {
+    title.textContent = "YOU LEFT TOO MANY INNOCENT PEOPLE OUTSIDE - THEY DIED";
+    title.classList.add("dead");
+    $("end-sub").textContent = "Three real visitors are gone. The things in the stairwell were patient.";
+  }
+  $("st-correct").textContent = String(state.correct);
+  $("st-wrong").textContent = String(state.wrong);
+  $("st-survived").textContent = state.survived ? "YES" : "NO";
+  $("st-score").textContent = String(state.score);
+  const log = $("log");
+  log.replaceChildren();
+  state.log.forEach((row, i) => {
+    const d = document.createElement("div");
+    const left = document.createElement("span");
+    left.textContent = (i + 1) + ". " + row.name + " · " + row.action;
+    const right = document.createElement("span");
+    right.className = row.correct ? "ok" : "bad";
+    right.textContent = row.correct ? "CORRECT" : "WRONG";
+    d.append(left, right);
+    log.appendChild(d);
+  });
+  $("best-end").textContent = "BEST SCORE  " + bestScore();
+  showScreen("end");
+}
+
+function startGame(nextNight) {
+  clearTimers();
+  if (nextNight) state.night += 1;
+  else state.night = 1;
+  state.visitors = buildNight();
+  state.index = 0;
+  state.score = 0;
+  state.correct = 0;
+  state.wrong = 0;
+  state.mercy = 3;
+  state.survived = false;
+  state.outcome = "";
+  state.log = [];
+  state.current = null;
+  $("feedback").classList.add("hidden");
+  app.classList.remove("shake");
+  showScreen("game");
+  showVisitor();
+}
+
+function bootTicks() {
+  ticks.replaceChildren();
+  MARKS.forEach((cm) => {
+    const t = document.createElement("div");
+    t.className = "tick";
+    t.dataset.cm = String(cm);
+    const s = document.createElement("span");
+    s.textContent = String(cm);
+    t.appendChild(s);
+    ticks.appendChild(t);
+  });
+}
+
+function showBest() {
+  const n = bestScore();
+  $("best-start").textContent = n ? "BEST SCORE  " + n : "NO BEST SCORE YET";
+}
+
+$("btn-start").addEventListener("click", () => startGame(false));
+$("btn-again").addEventListener("click", () => startGame(true));
+$("btn-in").addEventListener("click", () => decide(true));
+$("btn-out").addEventListener("click", () => decide(false));
+$("feedback").addEventListener("click", advance);
+$("jumpscare").addEventListener("click", () => { if (state.phase === "scare") showEnd(); });
+
+document.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === "enter") {
+    if (state.phase === "start") startGame(false);
+    else if (state.phase === "feedback") advance();
+    else if (state.phase === "end") startGame(true);
+    else if (state.phase === "scare") showEnd();
+    return;
+  }
+  if (state.phase === "feedback" && (k === "a" || k === "d" || k === " ")) {
+    advance();
+    return;
+  }
+  if (state.phase !== "play") return;
+  if (k === "a") decide(true);
+  else if (k === "d") decide(false);
+});
+
+window.addEventListener("resize", () => {
+  if (state.current && (state.phase === "play" || state.phase === "feedback" || state.phase === "resolving")) {
+    layoutFigure(state.current.live.heightCm);
+  }
+});
+
+bootTicks();
+showBest();
+</script>
+</body>
+</html>
